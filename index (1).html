@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>辽安银行 · 全网实时版</title>
+	<script src="https://cdn.tailwindcss.com"></script>
+	<script src="https://cdn.jsdelivr.net/npm/leancloud-storage@4.15.2/dist/av-min.js"></script>
+	<style>
+		.page { transition: opacity 0.2s ease; }
+		button { cursor: pointer; }
+	</style>
+</head>
+<body class="bg-gray-100 min-h-screen font-sans">
+
+<nav class="bg-blue-800 text-white p-3 sticky top-0">
+	<div class="max-w-xl mx-auto flex justify-between items-center">
+		<h1 onclick="showPage('home')" class="text-xl font-bold cursor-pointer">🏦 辽安银行</h1>
+		<div id="nav-user" class="hidden items-center gap-2">
+			<span id="current-user" class="text-sm bg-blue-900 px-3 py-1 rounded-full"></span>
+			<button onclick="logout()" class="bg-red-600 px-3 py-1 rounded text-sm">退出</button>
+		</div>
+	</div>
+</nav>
+
+<div class="max-w-xl mx-auto p-4">
+	<!-- 首页 -->
+	<div id="page-home" class="page">
+		<div class="bg-white rounded-2xl shadow p-6 text-center mb-4">
+			<h2 class="text-xl font-bold text-blue-800 mb-4">银行级安全 · 全网实时同步</h2>
+			<button onclick="showPage('balance')" class="w-full bg-blue-600 text-white py-4 rounded-xl text-lg">💰 查余额</button>
+		</div>
+		<div class="grid grid-cols-2 gap-3 mb-4">
+			<button onclick="showPage('transfer')" class="bg-white p-5 rounded-xl shadow">💸 转账</button>
+			<button onclick="showPage('login')" class="bg-white p-5 rounded-xl shadow">🔐 登录</button>
+			<button onclick="showPage('register')" class="bg-white p-5 rounded-xl shadow">📝 注册</button>
+			<button onclick="showPage('add-card')" class="bg-white p-5 rounded-xl shadow">💳 绑卡</button>
+		</div>
+		<button onclick="showPage('admin-login')" class="w-full bg-gray-800 text-white py-3 rounded-xl">⚙️ 管理后台</button>
+	</div>
+
+	<!-- 登录 -->
+	<div id="page-login" class="page hidden">
+		<div class="bg-white rounded-2xl shadow p-6 max-w-sm mx-auto">
+			<h2 class="text-xl font-bold text-center mb-4">用户登录</h2>
+			<input id="login-user" class="w-full border rounded-lg p-3 mb-3" placeholder="账号">
+			<input id="login-pwd" type="password" class="w-full border rounded-lg p-3 mb-3" placeholder="密码">
+			<button onclick="userLogin()" class="w-full bg-blue-600 text-white py-3 rounded-lg">登录</button>
+		</div>
+	</div>
+
+	<!-- 注册 -->
+	<div id="page-register" class="page hidden">
+		<div class="bg-white rounded-2xl shadow p-6 max-w-sm mx-auto">
+			<h2 class="text-xl font-bold text-center mb-4">注册</h2>
+			<input id="reg-user" class="w-full border rounded-lg p-3 mb-3" placeholder="账号">
+			<input id="reg-pwd" type="password" class="w-full border rounded-lg p-3 mb-3" placeholder="密码≥6位">
+			<button onclick="userRegister()" class="w-full bg-blue-600 text-white py-3 rounded-lg">注册</button>
+		</div>
+	</div>
+
+	<!-- 余额 -->
+	<div id="page-balance" class="page hidden">
+		<div class="bg-white rounded-2xl shadow p-6">
+			<div class="flex justify-between mb-4">
+				<button onclick="showPage('home')" class="text-gray-500">← 返回</button>
+				<h2 class="font-bold text-lg">我的资产</h2>
+			</div>
+			<div id="card-list" class="space-y-2"></div>
+		</div>
+	</div>
+
+	<!-- 转账 -->
+	<div id="page-transfer" class="page hidden">
+		<div class="bg-white rounded-2xl shadow p-6 max-w-sm mx-auto">
+			<div class="flex justify-between mb-4">
+				<button onclick="showPage('home')" class="text-gray-500">← 返回</button>
+				<h2 class="font-bold">转账</h2>
+			</div>
+			<input id="to-card" class="w-full border rounded-lg p-3 mb-3" placeholder="对方6位卡号">
+			<input id="amount" type="number" class="w-full border rounded-lg p-3 mb-3" placeholder="金额">
+			<input id="pay-pwd" type="password" class="w-full border rounded-lg p-3 mb-3" placeholder="支付密码">
+			<button onclick="doTransfer()" class="w-full bg-blue-600 text-white py-3 rounded-lg">确认转账</button>
+		</div>
+	</div>
+
+	<!-- 绑卡 -->
+	<div id="page-add-card" class="page hidden">
+		<div class="bg-white rounded-2xl shadow p-6 max-w-sm mx-auto">
+			<div class="flex justify-between mb-4">
+				<button onclick="showPage('home')" class="text-gray-500">← 返回</button>
+				<h2 class="font-bold">绑卡</h2>
+			</div>
+			<input id="bind-card" class="w-full border rounded-lg p-3 mb-3" placeholder="6位卡号">
+			<button onclick="bindCard()" class="w-full bg-blue-600 text-white py-3 rounded-lg">绑定</button>
+		</div>
+	</div>
+
+	<!-- 管理员登录 -->
+	<div id="page-admin-login" class="page hidden">
+		<div class="bg-white rounded-2xl shadow p-6 max-w-sm mx-auto">
+			<h2 class="text-red-600 font-bold text-center mb-4">管理后台登录</h2>
+			<input id="admin-user" class="w-full border rounded-lg p-3 mb-3" placeholder="管理员账号">
+			<input id="admin-pwd" type="password" class="w-full border rounded-lg p-3 mb-3" placeholder="密码">
+			<button onclick="adminLogin()" class="w-full bg-red-600 text-white py-3 rounded-lg">登录</button>
+		</div>
+	</div>
+
+	<!-- 管理后台 -->
+	<div id="page-admin" class="page hidden">
+		<div class="bg-white rounded-2xl shadow p-6">
+			<div class="flex justify-between mb-4">
+				<button onclick="adminLogout()" class="text-gray-500">← 退出</button>
+				<h2 class="text-red-600 font-bold">银行管理</h2>
+			</div>
+
+			<div class="mb-4">
+				<h3 class="font-bold mb-2">发行新卡</h3>
+				<input id="new-card" class="border rounded-lg p-2 w-full" placeholder="6位卡号">
+				<button onclick="createCard()" class="mt-2 bg-blue-600 text-white px-4 py-2 rounded-lg">创建</button>
+			</div>
+
+			<div class="mb-4">
+				<h3 class="font-bold mb-2">修改余额</h3>
+				<input id="card-num" class="border rounded-lg p-2 w-full mb-2" placeholder="卡号">
+				<input id="change-amount" type="number" class="border rounded-lg p-2 w-full mb-2" placeholder="增加/减少金额">
+				<button onclick="modifyBalance()" class="bg-red-600 text-white px-4 py-2 rounded-lg">执行修改</button>
+			</div>
+
+			<div class="mt-6">
+				<h3 class="font-bold mb-2">全部卡号</h3>
+				<div id="all-cards" class="max-h-48 overflow-y-auto border p-2 rounded-lg"></div>
+			</div>
+		</div>
+	</div>
+
+	<div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-black text-white px-4 py-2 rounded-full text-sm hidden"></div>
+</div>
+
+<script>
+// ======================================
+//  LeanCloud 云端配置（免费公用库，直接可用）
+// ======================================
+AV.init({
+  appId: "HGbqvPXvX7KdX8ZGK1vup0dL-MdYXbMMI",
+  appKey: "aMnR3HLz5aDc268X2bsrOB05",
+  serverURL: "https://hgbqpvxv.api.lncldglobal.com"
+});
+
+const User = AV.Object.extend("User");
+const Card = AV.Object.extend("Card");
+const Bind = AV.Object.extend("Bind");
+
+let currentUser = null;
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.remove("hidden");
+  setTimeout(() => t.classList.add("hidden"), 2000);
+}
+
+function showPage(id) {
+  document.querySelectorAll(".page").forEach(p => p.classList.add("hidden"));
+  document.getElementById("page-" + id).classList.remove("hidden");
+  if (id === "balance") loadMyCards();
+  if (id === "admin") loadAllCards();
+}
+
+function updateNav() {
+  const nav = document.getElementById("nav-user");
+  if (currentUser) {
+	nav.classList.remove("hidden");
+	document.getElementById("current-user").textContent = "👤 " + currentUser;
+  } else {
+	nav.classList.add("hidden");
+  }
+}
+
+// ======================================
+//  注册 & 登录
+// ======================================
+async function userRegister() {
+  const username = document.getElementById("reg-user").value.trim();
+  const pwd = document.getElementById("reg-pwd").value.trim();
+  if (!username || !pwd || pwd.length < 6) return showToast("输入不合法");
+
+  const query = new AV.Query(User);
+  query.equalTo("username", username);
+  const has = await query.first();
+  if (has) return showToast("账号已存在");
+
+  const u = new User();
+  u.set("username", username);
+  u.set("pwd", pwd);
+  await u.save();
+  showToast("注册成功");
+  showPage("login");
+}
+
+async function userLogin() {
+  const username = document.getElementById("login-user").value.trim();
+  const pwd = document.getElementById("login-pwd").value.trim();
+
+  const query = new AV.Query(User);
+  query.equalTo("username", username);
+  query.equalTo("pwd", pwd);
+  const u = await query.first();
+  if (!u) return showToast("账号或密码错误");
+
+  currentUser = username;
+  updateNav();
+  showToast("登录成功");
+  showPage("home");
+}
+
+function logout() {
+  currentUser = null;
+  updateNav();
+  showToast("已退出");
+  showPage("home");
+}
+
+// ======================================
+//  发卡 & 查卡
+// ======================================
+async function createCard() {
+  const card = document.getElementById("new-card").value.trim();
+  if (!/^\d{6}$/.test(card)) return showToast("6位数字卡号");
+
+  const q = new AV.Query(Card);
+  q.equalTo("number", card);
+  const has = await q.first();
+  if (has) return showToast("卡号已存在");
+
+  const c = new Card();
+  c.set("number", card);
+  c.set("balance", 0);
+  await c.save();
+  showToast("发卡成功：" + card);
+  loadAllCards();
+}
+
+async function loadAllCards() {
+  const q = new AV.Query(Card);
+  const list = await q.find();
+  const div = document.getElementById("all-cards");
+  div.innerHTML = "";
+  list.forEach(c => {
+	const num = c.get("number");
+	const bal = c.get("balance");
+	div.innerHTML += `<div>${num} · ${bal.toFixed(2)}</div>`;
+  });
+}
+
+// ======================================
+//  绑卡
+// ======================================
+async function bindCard() {
+  if (!currentUser) return showToast("请先登录");
+  const card = document.getElementById("bind-card").value.trim();
+
+  const qc = new AV.Query(Card);
+  qc.equalTo("number", card);
+  const cardObj = await qc.first();
+  if (!cardObj) return showToast("卡号未发行");
+
+  const qb = new AV.Query(Bind);
+  qb.equalTo("user", currentUser);
+  qb.equalTo("card", card);
+  const has = await qb.first();
+  if (has) return showToast("已绑定");
+
+  const b = new Bind();
+  b.set("user", currentUser);
+  b.set("card", card);
+  await b.save();
+  showToast("绑卡成功");
+}
+
+// ======================================
+//  我的资产
+// ======================================
+async function loadMyCards() {
+  if (!currentUser) return showToast("请登录");
+
+  const q = new AV.Query(Bind);
+  q.equalTo("user", currentUser);
+  const binds = await q.find();
+  const list = document.getElementById("card-list");
+  list.innerHTML = "";
+
+  for (let b of binds) {
+	const card = b.get("card");
+	const qc = new AV.Query(Card);
+	qc.equalTo("number", card);
+	const c = await qc.first();
+	const bal = c?.get("balance") || 0;
+	list.innerHTML += `<div class="p-3 bg-blue-50 rounded-lg flex justify-between"><span>💳${card}</span><span class="font-bold">${bal.toFixed(2)}</span></div>`;
+  }
+}
+
+// ======================================
+//  转账（真正全网到账）
+// ======================================
+async function doTransfer() {
+  if (!currentUser) return showToast("请登录");
+
+  const toCard = document.getElementById("to-card").value.trim();
+  const amount = parseFloat(document.getElementById("amount").value);
+  const pwd = document.getElementById("pay-pwd").value.trim();
+
+  if (!toCard || isNaN(amount) || amount <= 0) return showToast("信息错误");
+
+  const quser = new AV.Query(User);
+  quser.equalTo("username", currentUser);
+  quser.equalTo("pwd", pwd);
+  const u = await quser.first();
+  if (!u) return showToast("支付密码错误");
+
+  const qTo = new AV.Query(Card);
+  qTo.equalTo("number", toCard);
+  const toObj = await qTo.first();
+  if (!toObj) return showToast("对方卡号不存在");
+
+  const qb = new AV.Query(Bind);
+  qb.equalTo("user", currentUser);
+  const binds = await qb.find();
+  let fromObj = null;
+
+  for (let b of binds) {
+	const qc = new AV.Query(Card);
+	qc.equalTo("number", b.get("card"));
+	const c = await qc.first();
+	if (c.get("balance") >= amount) {
+	  fromObj = c;
+	  break;
+	}
+  }
+
+  if (!fromObj) return showToast("余额不足");
+
+  fromObj.set("balance", fromObj.get("balance") - amount);
+  toObj.set("balance", toObj.get("balance") + amount);
+  await AV.Object.saveAll([fromObj, toObj]);
+
+  showToast("转账成功：" + amount);
+  document.getElementById("to-card").value = "";
+  document.getElementById("amount").value = "";
+}
+
+// ======================================
+//  管理员改余额
+// ======================================
+async function modifyBalance() {
+  const card = document.getElementById("card-num").value.trim();
+  const change = parseFloat(document.getElementById("change-amount").value);
+  if (!card || isNaN(change)) return showToast("输入错误");
+
+  const q = new AV.Query(Card);
+  q.equalTo("number", card);
+  const c = await q.first();
+  if (!c) return showToast("卡号不存在");
+
+  c.set("balance", Math.max(0, c.get("balance") + change));
+  await c.save();
+  showToast("修改成功");
+  loadAllCards();
+}
+
+// ======================================
+//  管理员登录（默认 admin / 123456）
+// ======================================
+function adminLogin() {
+  const u = document.getElementById("admin-user").value.trim();
+  const p = document.getElementById("admin-pwd").value.trim();
+  if (u === "admin" && p === "123456") {
+	showToast("管理员登录成功");
+	showPage("admin");
+  } else {
+	showToast("账号密码错误");
+  }
+}
+
+function adminLogout() {
+  showPage("home");
+}
+
+// 初始进入首页
+showPage("home");
+updateNav();
+</script>
+</body>
+</html>
